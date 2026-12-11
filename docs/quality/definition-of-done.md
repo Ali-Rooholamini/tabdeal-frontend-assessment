@@ -8,7 +8,7 @@
 
 ## Verification
 
-- Run `yarn build`, lint changed lintable files, and run the [Nuxt typecheck](../development/typescript.md#verification) once its checker is available. Report checks that could not run.
+- Run `yarn build`, lint changed lintable files, and run [`yarn typecheck`](../development/typescript.md#verification) for Vue or TypeScript changes. Report checks that could not run.
 - For feature changes, check the complete affected flow at mobile and desktop widths. Cover search, pagination, direct links, back navigation, and applicable loading, empty, partial failure, error, and 404 states.
 - Verify that both routes render character markup in their initial HTML and hydrate without unwanted duplicate requests.
 - Check keyboard navigation, focus visibility, labels, accessible names, heading structure, result announcements, and contrast when UI changes.

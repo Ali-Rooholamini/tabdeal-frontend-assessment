@@ -37,6 +37,6 @@ Use JSDoc in existing JavaScript modules when it clarifies a shared contract. Pr
 
 ## Verification
 
-Nuxt's generated TypeScript projects are referenced by `tsconfig.json`. Check with `yarn nuxt typecheck` once a compatible checker is installed. The scaffold's checker is pending. The production build and ESLint checks complement the typecheck.
+Run `yarn typecheck` to check the app with Nuxt and `vue-tsc`. Nuxt generates the TypeScript projects referenced by `tsconfig.json`. Use the typecheck as a separate validation step alongside ESLint and the production build.
 
 [Nuxt TypeScript](https://nuxt.com/docs/4.x/guide/concepts/typescript) · [Nuxt typecheck](https://nuxt.com/docs/4.x/api/commands/typecheck)

@@ -16,6 +16,7 @@ Open [localhost:3000](http://localhost:3000). The app renders the catalog shell 
 
 ```sh
 yarn lint
+yarn typecheck
 yarn build
 yarn preview
 ```

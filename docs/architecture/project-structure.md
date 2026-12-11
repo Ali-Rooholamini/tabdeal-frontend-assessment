@@ -10,7 +10,7 @@ The Tabdeal assessment uses Nuxt 4, Vue 3, Tailwind CSS 3, and Yarn 1. New featu
 | `yarn build` | Build the Nuxt application and Nitro server. |
 | `yarn preview` | Preview a production build locally. |
 | `yarn lint` | Run the repository's read-only ESLint script. Use `yarn eslint <paths>` to target changed source files. |
-| `yarn nuxt typecheck` | Check Vue and TypeScript once a supported checker is installed. See [TypeScript](../development/typescript.md#verification). |
+| `yarn typecheck` | Check Vue and TypeScript through Nuxt and `vue-tsc`. See [TypeScript](../development/typescript.md#verification). |
 
 ## Directory Ownership
 
