@@ -66,16 +66,18 @@ function submitSearch(search: string) {
         <header class="list-header relative isolate overflow-hidden">
             <div class="list-content relative pb-6">
                 <h1 class="pb-6 pt-3 md:pb-10">
-                    <img src="/logo.webp" alt="Rick and Morty" width="116" height="36" class="h-9 w-[116px] object-contain">
+                    <NuxtLink to="/" class="inline-block rounded" aria-label="Rick and Morty characters, page 1">
+                        <img src="/logo.webp" alt="Rick and Morty" width="116" height="36" class="h-9 w-[116px] object-contain">
+                    </NuxtLink>
                     <span class="sr-only"> Characters</span>
                 </h1>
                 <CharacterSearch v-model="searchInput" @submit="submitSearch" />
             </div>
         </header>
-        <p role="status" class="sr-only">
-            {{ resultsAnnouncement }}
-        </p>
         <div class="list-content space-y-6 py-8 md:py-16">
+            <p role="status" class="sr-only">
+                {{ resultsAnnouncement }}
+            </p>
             <div v-if="isCharacterListLoading" class="py-16 text-center text-muted" aria-hidden="true">
                 Loading characters…
             </div>

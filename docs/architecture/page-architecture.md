@@ -66,11 +66,12 @@ When props or events pass through several layers, check whether a section can li
 - Show a loading state during navigation, a dedicated state for no matches, and a recoverable error for failed requests. Handle invalid or out-of-range page numbers deliberately.
 - Scroll to the top as soon as the catalog page number changes.
 - Give every character card a link to its detail page. Preserve the list query and page when the user returns from a card. Give details opened directly a back link to `/`.
+- The logo returns to `/` without carrying search or pagination query parameters.
 
 ## Character Details
 
 - Validate the numeric character ID. A missing character should return a 404, including on a direct server request. An upstream failure should remain distinguishable from a missing character.
-- Fetch the character, then load the related episodes and current location concurrently where available. Render an accurate section-level state for missing location data or a related request failure.
+- Render the character header on the server for direct entry. Client navigation shows the shell while the character loads. Start related episodes and current location requests concurrently on the client after the character is available. Give each section its own skeleton, error, and retry state.
 - Use the returned fields for character information. Compare the final design with the source data before deciding whether to show Origin in addition to the current location.
 
 ## Shared State

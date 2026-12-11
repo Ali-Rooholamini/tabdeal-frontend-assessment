@@ -14,6 +14,7 @@ Use Promise chains for API calls. Return the request Promise, transform successf
 ## Request Lifecycle in Pages
 
 - Use SSR-enabled async data for the initial list and detail views. Key the request by its validated dataset, such as the list query and page or the character ID. Derive displayed state from the async data result. Return a defined, serializable value and keep the handler free of UI side effects.
+- The detail route renders character information on the server, including the current location name from the character record. Episodes and additional location details start concurrently on the client after character data is available. Keep the location name visible while its metadata loads or if that request fails. Give each section its own request status, skeleton, and retry action.
 - Pass the handler's signal through to the underlying fetches. Keep a response for an older search or page from updating the current view. Test that flow with quick navigation and slow responses.
 - Treat loading, empty, not found, and upstream failure as distinct states. The list endpoint returns HTTP 404 both for a search with no matches and for an out-of-range page. Keep the status available to the page so it can handle the first page and later pages appropriately.
 - Use Nuxt's SSR payload to hydrate initial data. Verify that hydration does not issue a duplicate request. Check direct page loads and client navigation.
@@ -49,7 +50,7 @@ The four endpoint functions live in `app/services/rick-and-morty.ts`. The servic
 | Episode details | `GET /episode/:ids` | Use a comma-separated batch when multiple IDs are available. Normalize a single object and a batch array to one service return type. |
 | Location details | `GET /location/:id` | Skip the request for an unknown location with an empty reference. |
 
-Extract numeric IDs from references and construct requests against the known API base. Load episodes and location in parallel after the character request. Keep service types and partial-failure handling aligned with [TypeScript](./typescript.md) and [Page Architecture](../architecture/page-architecture.md).
+Extract numeric IDs from related-resource references in the page that consumes them, then construct endpoint requests against the known API base through service functions. Keep reference parsing out of `app/services/`, which owns endpoint contracts. Load episodes and location in parallel after the character request. Keep service types and partial-failure handling aligned with [TypeScript](./typescript.md) and [Page Architecture](../architecture/page-architecture.md).
 
 ## The Cache Decision
 

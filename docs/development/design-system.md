@@ -38,6 +38,8 @@ Figma Properties confirmed the fills and status colors above. Figma uses `#98989
 - The design reference frames are 360 px and 1920 px wide. These are reference widths. The layout adapts between them.
 - The list header is 192 px on desktop and 176 px on mobile. Its logo is 116 × 36 px. The search group is 80 px high with 16 px padding and gap and an 8 px radius. Its width is 1608 px at the desktop reference and 328 px at the mobile reference. The field and button are 48 px high with 4 px radii. The headers use a gradient with `canvas` and `hero` stops.
 - List cards use 16 px padding, a 16 px radius, a 1 px hover outline, and 8 px image corners. The grid gap is 24 px. Pagination uses 24 px controls with an 8 px gap and a circular active indicator. The episode card uses 16 px padding and radius.
+- The detail portrait is 180 px on mobile and 240 px on desktop, with an 8 px radius. The desktop header uses a 48 px gap between the portrait and title. Episode and location cards are stacked on mobile with a 16 px gap and form a four-column grid at the desktop reference with a 24 px gap.
+- The detail header includes a back link in the logo row and shows gender and subspecies beside the status when available. Related sections render the actual episode list and current location.
 
 [Rubik font source](https://fontsource.org/fonts/rubik)
 
