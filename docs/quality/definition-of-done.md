@@ -1,34 +1,19 @@
 # Definition of Done
 
-> **Status:** Active
-> **Scope:** Minimum completion criteria before work is considered ready and complete.
-> **Related:** [Code Review](./code-review.md), [Code Quality](./code-quality.md), [Merge Requests](../workflow/merge-requests.md)
+## Implementation
 
-A task is done only when **all** of the following hold.
+- The change meets the assessment requirements and follows the [page architecture](../architecture/page-architecture.md) and [data-fetching standard](../development/api-and-data-fetching.md).
+- UI changes match the approved frames and use the project's semantic tokens and appropriate shared components. Intentional design deviations are documented.
+- Remove unused code introduced by the change and update the guidance for any affected project contract.
 
-### Implementation
+## Verification
 
-1. ✅ Implementation complete and matches the task requirements.
-2. ✅ Design matched (spacing, colors from Tailwind/DaisyUI theme tokens, typography, RTL direction).
-3. ✅ Built with the new component structure (`Base*` / `common/`) where applicable; no new `P*` components.
-4. ✅ API calls live in `services/` and are consumed as `.then().catch().finally()` with `useLoading()` and `errorMessage()`.
+- Run `yarn build`, lint changed lintable files, and run the [Nuxt typecheck](../development/typescript.md#verification) once its checker is available. Report checks that could not run.
+- For feature changes, check the complete affected flow at mobile and desktop widths. Cover search, pagination, direct links, back navigation, and applicable loading, empty, partial failure, error, and 404 states.
+- Verify that both routes render character markup in their initial HTML and hydrate without unwanted duplicate requests.
+- Check keyboard navigation, focus visibility, labels, accessible names, heading structure, result announcements, and contrast when UI changes.
+- For image or rendering changes, verify the [performance checks](./performance.md) and actual image delivery in the relevant environment.
 
-### Verification
+## Commit workflow
 
-5. ✅ Full flow tested manually from start to end, including redirects and permission-restricted routes where relevant.
-6. ✅ Responsive checked: mobile (< 1024px, bottom navigation, floating primary action) and desktop (≥ 1024px, aside).
-7. ✅ Loading / empty / error states checked.
-8. ✅ No console errors or warnings introduced.
-9. ✅ `yarn build` passes and the changed files have no ESLint errors (`yarn eslint <changed files>`). There is no automated test suite yet, so manual verification is mandatory.
-
-### Cleanliness
-
-10. ✅ No unnecessary comments, no `console.log`, no commented-out code.
-11. ✅ No dead code (unused imports, components, icons, constants).
-12. ✅ Docs updated if a convention, shared component API, env variable, or route rule changed.
-
-### Process
-
-13. ✅ MR description complete ([Merge Requests](../workflow/merge-requests.md)).
-14. ✅ Self-review completed.
-15. ✅ Code review approved.
+Self-check the full affected flow and diff. Present the result and validation before seeking approval for the step's commit. Follow the [implementation workflow](../workflow/implementation-workflow.md).
