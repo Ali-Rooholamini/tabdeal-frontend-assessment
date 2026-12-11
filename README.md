@@ -1,75 +1,17 @@
-# Nuxt Minimal Starter
+# Tabdeal Frontend Assessment
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Use Node.js 22.22.3 or later in the Node 22 line, Node.js 24.15.0 or later in the Node 24 line, or Node.js 26 and later.
 
-## Setup
-
-Make sure to install dependencies:
-
-```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
+```sh
+corepack enable
+yarn install --frozen-lockfile
 yarn dev
-
-# bun
-bun run dev
 ```
 
-## Production
+The development server runs on `http://localhost:3000`. Set the values in `.env.example` in a local `.env` when configuring the shop API or production sitemap. Set those variables in the host environment when running the built server.
 
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
+```sh
+yarn lint
 yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
 yarn preview
-
-# bun
-bun run preview
 ```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
