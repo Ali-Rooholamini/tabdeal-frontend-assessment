@@ -11,7 +11,7 @@ The assessment uses the public Rick and Morty REST API at `https://rickandmortya
 
 - Use SSR-enabled async data for the initial list and detail views. Key the request by its validated dataset, such as the list query and page or the character ID. Derive displayed state from the async data result. Return a defined, serializable value and keep the handler free of UI side effects.
 - Pass the handler's signal through to the underlying fetches. Keep a response for an older search or page from updating the current view. Test that flow with quick navigation and slow responses.
-- Treat loading, empty, not found, and upstream failure as distinct states. Confirm the list endpoint's no-match and out-of-range behavior against the live API before mapping its errors.
+- Treat loading, empty, not found, and upstream failure as distinct states. The list endpoint returns HTTP 404 both for a search with no matches and for an out-of-range page. Keep the status available to the page so it can handle the first page and later pages appropriately.
 - Use Nuxt's SSR payload to hydrate initial data. Verify that hydration does not issue a duplicate request. Check direct page loads and client navigation.
 
 ### Choose the lifecycle by what owns the result
@@ -35,6 +35,8 @@ Pass the async-data handler's `signal` into every fetch in the service flow. Deb
 For a cold load, distinguish `idle`, `pending`, `success`, and `error` where they affect the UI. A successful response with no characters displays an empty state. A failed request can show a retry action without being presented as an empty result.
 
 ## Endpoint Contracts
+
+The four endpoint functions live in `app/services/rick-and-morty.ts`. The service passes through HTTP failures so each page can decide how to present or recover from them.
 
 | Use | Endpoint | Contract |
 | --- | --- | --- |
