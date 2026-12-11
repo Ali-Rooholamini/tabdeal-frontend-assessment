@@ -10,7 +10,8 @@
 ## Images and Bundle Size
 
 - Use `NuxtImg` for character images with reserved dimensions and responsive sizes. Allowlist the source domain when configuring transformations.
-- Lazy-load below-the-fold images. Load the likely Largest Contentful Paint image eagerly and check that its priority is appropriate.
+- Render the first catalog image eagerly for Largest Contentful Paint. Reserve the other image frames in SSR and mount each image when its frame enters the viewport. Where IntersectionObserver is unavailable, use native lazy loading.
+- Keep the image skeleton in the reserved frame until the image loads. Respect reduced-motion preferences and leave a static fallback if retries are exhausted.
 - If a list image fails, keep its card dimensions and retry while the image is visible. Wait at least 5, 15, 30, and 60 seconds after successive failures, then stop after four retries. Add up to one second of jitter to spread retries. The image error event cannot distinguish HTTP 429 or read its `Retry-After` header.
 - Keep layout dimensions stable between placeholders and loaded images. Use the existing runtime and packages where they cover the requirement. Inspect build warnings and dependency growth when changes affect the initial page.
 

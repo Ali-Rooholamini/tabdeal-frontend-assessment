@@ -15,6 +15,12 @@ watch(() => route.fullPath, () => {
     searchInput.value = submittedListQuery.value.search;
 });
 
+if (import.meta.client) {
+    watch(() => submittedListQuery.value.page, () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+}
+
 const listLinkQuery = computed(() => characterListQuery(submittedListQuery.value.search, submittedListQuery.value.page));
 const characterListRequestKey = computed(() => `characters:${submittedListQuery.value.page}:${submittedListQuery.value.search}`);
 
@@ -22,7 +28,7 @@ const { data: characterListResult, status: characterListStatus, refresh: retryCh
     const { search, page } = submittedListQuery.value;
 
     return listCharacters({ search: search || undefined, page, signal })
-        .then(response => ({ kind: "results" as const, response }))
+        .then(characterPage => ({ kind: "results" as const, characterPage }))
         .catch((error: unknown) => {
             if (typeof error === "object" && error !== null && "statusCode" in error && error.statusCode === 404)
                 return { kind: page === 1 ? "empty" as const : "out-of-range" as const };
@@ -30,7 +36,7 @@ const { data: characterListResult, status: characterListStatus, refresh: retryCh
         });
 }, { lazy: true });
 
-const characterPage = computed(() => characterListResult.value?.kind === "results" ? characterListResult.value.response : undefined);
+const characterPage = computed(() => characterListResult.value?.kind === "results" ? characterListResult.value.characterPage : undefined);
 const isCharacterListLoading = computed(() => characterListStatus.value === "idle" || characterListStatus.value === "pending");
 const resultsAnnouncement = computed(() => {
     if (isCharacterListLoading.value)

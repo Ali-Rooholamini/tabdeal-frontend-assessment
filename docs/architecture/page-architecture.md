@@ -64,6 +64,7 @@ When props or events pass through several layers, check whether a section can li
 - Keep the submitted query and page number in the route, for example `/?q=rick&page=2`. Validate query values consistently on the server and client. Keep text being edited in local form state.
 - Submit search by the Search button or Enter. Send the name filter to the API so it applies to the whole catalog. Reset to page 1 on a new search and use API pagination metadata.
 - Show a loading state during navigation, a dedicated state for no matches, and a recoverable error for failed requests. Handle invalid or out-of-range page numbers deliberately.
+- Scroll to the top as soon as the catalog page number changes.
 - Give every character card a link to its detail page. Preserve the list query and page when the user returns from a card. Give details opened directly a back link to `/`.
 
 ## Character Details
