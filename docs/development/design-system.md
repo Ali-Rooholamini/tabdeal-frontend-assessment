@@ -1,6 +1,6 @@
 # Design System
 
-Use the [assessment frames](./figma.md) as the visual reference. The target UI is dark, English, and left-to-right. The current scaffold still has an inherited light theme and Persian RTL defaults.
+Use the [assessment frames](./figma.md) as the visual reference. The target UI is dark, English, and left-to-right. The app shell uses English and LTR. The inherited light palette will be replaced in the design-token phase.
 
 ## Foundations
 

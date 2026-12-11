@@ -16,14 +16,14 @@ The Tabdeal assessment uses Nuxt 4, Vue 3, Tailwind CSS 3, and Yarn 1. New featu
 
 | Path | Responsibility |
 | --- | --- |
-| `app/app.vue` | Application entry point. The current scaffold shows `NuxtWelcome`. The route shell will render `NuxtPage`. |
-| `app/pages/` | Planned file-based routes and page orchestration. |
+| `app/app.vue` | Application entry point with `NuxtPage` and route announcements. |
+| `app/pages/` | File-based routes and page orchestration. The catalog shell is at `/`. |
 | `app/components/` | Shared components and UI grouped by feature. |
 | `app/composables/` | Reusable reactive behavior. Check for an existing Nuxt or VueUse primitive before adding one. |
 | `app/services/` | Planned typed endpoint functions and response normalization. |
 | `app/types/` | Planned types used across the Vue app. |
 | `app/assets/`, `public/` | Assets processed by the build and public files served at fixed URLs, respectively. |
-| `app/server/` | The current configured Nitro server directory. Add server handlers when an application requirement calls for them. |
+| `server/` | Nuxt's default location for Nitro handlers when an application requirement calls for one. |
 | `shared/` | Add when the Vue app and Nitro both need framework-independent code or types. |
 
 ## Routing and Layouts
@@ -42,6 +42,6 @@ Place route-specific validation in the route or its page. Register middleware fo
 
 ## Environment Variables
 
-Use Nuxt runtime config for deployment-specific values. Treat values under `runtimeConfig.public` as visible to the browser. The public catalog API requires no credential. The current `.env.example` still describes inherited shop configuration and will be aligned during scaffold cleanup.
+Use Nuxt runtime config for deployment-specific values. Treat values under `runtimeConfig.public` as visible to the browser. The current scaffold requires no environment variables. Document any necessary overrides in `.env.example`.
 
 [Nuxt file-based routing](https://nuxt.com/docs/4.x/directory-structure/app/pages) · [Nuxt shared directory](https://nuxt.com/docs/4.x/directory-structure/shared)

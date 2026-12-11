@@ -11,7 +11,6 @@ Use `app/composables/` for reusable reactive behavior or a self-contained piece 
 | `useCurrentDevice` | Wraps VueUse `useMediaQuery` and uses a 1024 px cutoff. Let CSS drive the responsive layout. Use a media query composable when behavior actually depends on a breakpoint. |
 | `useScrollToRef` and `useBackPageTitleProvide` | Inherited helpers. Keep them if the implemented navigation or UI has a real consumer. |
 | `usePagination` | Expects `last_page` and `total`. The catalog uses `info.pages` and `info.count` with the current page in the route. |
-| `useCache`, `useController`, and `useSecureCookie` | Inherited request and shop-session infrastructure. Check references during scaffold cleanup. Use Nuxt's request signal and payload reuse for assessment pages. |
 
 ## Contracts and Lifecycle
 

@@ -12,7 +12,7 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The current app is a Nuxt scaffold. The list and detail routes are planned.
+Open [localhost:3000](http://localhost:3000). The app renders the catalog shell at `/`. The searchable list and detail pages are added in later steps.
 
 ```sh
 yarn lint

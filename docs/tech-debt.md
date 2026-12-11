@@ -6,6 +6,6 @@ Track verified issues outside the current change. Include the evidence, user or 
 
 Search for an existing entry before assigning a new `TD-NNN` ID. Describe what was observed and which change should address it. Remove the entry when the underlying issue is resolved.
 
-## TD-002 Inherited runtime scaffold
+## TD-002 Missing Nuxt type checker
 
-`app/app.vue` renders `NuxtWelcome`. `nuxt.config.ts` sets Persian RTL defaults, and `app/plugins/api.js` still uses a shop bearer-token flow. The installed scaffold lacks a Nuxt type checker such as `vue-tsc`. These gaps affect route readiness, design defaults, API ownership, and type verification. Address them in the scaffold and API steps of the implementation plan.
+The installed scaffold lacks a Nuxt type checker such as `vue-tsc`. Add it in the type-checking step so Vue and TypeScript contracts can be verified independently of the production build.
