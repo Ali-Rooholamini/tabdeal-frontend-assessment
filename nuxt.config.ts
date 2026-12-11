@@ -25,6 +25,7 @@ export default defineNuxtConfig({
     image: {
         format: ["webp"],
         dir: "app/assets/images",
+        domains: ["rickandmortyapi.com"],
     },
 
     svgSprite: {

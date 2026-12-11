@@ -36,7 +36,7 @@ Place route-specific validation in the route or its page. Register middleware fo
 
 - `app/components/global/` contains reusable `Base*` primitives.
 - `app/components/common/` contains reusable application UI such as page containers and navigation.
-- `app/components/characters/` is the proposed home for character-specific UI. Import feature components explicitly unless the Nuxt configuration opts that directory into auto-imports.
+- Keep page components in `app/components/pages/<PageName>/<Component-Name>/`, with the main Vue file named after its folder. For example, use `app/components/pages/CharacterList/CharacterCard/CharacterCard.vue`. Import page components explicitly.
 - Reserve a shared layout component for UI reused across routes. Keep route-specific rendering with the page or feature.
 - Reuse an existing component when its contract fits. Components receive state through props and emit user actions. See the [design system](../development/design-system.md) for reuse candidates.
 

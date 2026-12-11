@@ -16,7 +16,7 @@ The page in `app/pages/` owns its route inputs, data fetching, page-level state,
   ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
   │  Character Search  │  │   Character Grid   │  │     Pagination     │
   └────────────────────┘  └────────────────────┘  └────────────────────┘
-                      components/characters/
+                   components/pages/CharacterList/
                     (+ shared global/ and common/)
 ```
 
@@ -24,11 +24,11 @@ The page in `app/pages/` owns its route inputs, data fetching, page-level state,
 
 Extract a section when it has substantial markup or logic, a distinct responsibility, or a reason to evolve or be reused independently. For example, the detail header, episode list, and location section have separate rendering responsibilities. A short piece of help text can stay in its parent.
 
-Keep character-specific components in `app/components/characters/`. Check `app/components/global/` and `app/components/common/` first for UI shared by both pages. See [Component Structure](./project-structure.md#component-structure).
+Give each page-specific component its own folder under `app/components/pages/<PageName>/<Component-Name>/`. Check `app/components/global/` and `app/components/common/` first for UI shared by both pages. See [Component Structure](./project-structure.md#component-structure).
 
 ### Page Layout and PageContainer
 
-Use the shared `PageContainer` to limit content width and set horizontal gutters. Its slots cover a shared top row (`#top-left` and `#top-right`), content before and after the main area (`#before-content` and `#after-content`), and the main content (default slot). Use `as="main"` when the container owns the page's main landmark. A full-bleed header can wrap its own `PageContainer`.
+Use one shared `PageContainer` around the entire page, including its header and content. Its slots cover a shared top row (`#top-left` and `#top-right`), content before and after the main area (`#before-content` and `#after-content`), and the main content (default slot). Use `as="main"` when the container owns the page's main landmark. For a full-width header, use `fluid` on the page container and constrain the inner sections with the page's measured content width and gutters.
 
 Keep decisions about which page actions to show in the route component. For example, the detail page supplies its back link and destination. Use a Nuxt layout when several routes share a persistent shell.
 

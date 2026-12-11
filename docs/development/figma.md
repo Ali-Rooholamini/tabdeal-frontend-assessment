@@ -6,6 +6,8 @@ The [Tabdeal assessment design](https://www.figma.com/design/paNjXfWoRNlxvv3qAWV
 
 The frame layout is the visual reference. The live API determines real item counts and the location data available for a character. Record intentional interaction or state additions, including a back link and accessible feedback.
 
+Before implementing a section, inspect its layer and relevant child layers in the desktop and mobile frames. Record dimensions, gutters, alignment, gaps, radii, typography, fills, and interactive states where applicable. Compare the rendered app with both reference widths and check that the layout adapts between them.
+
 ## 2. Inspecting the design
 
 Use Figma in read-only mode. Start with the linked selection, then inspect the relevant frame or layer where precise values are needed. Reuse prior screenshots and measurements while the design is current. Capture palette, typography, spacing, sizing, and relevant assets before aligning the [design system](./design-system.md).

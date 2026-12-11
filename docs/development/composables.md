@@ -6,6 +6,8 @@ Use `app/composables/` for reusable reactive behavior or a self-contained piece 
 
 The catalog uses Nuxt async data for request lifecycle and route query parameters for search and pagination. Read the page count from `info.pages` and the result count from `info.count`. Let CSS drive the responsive layout, and use VueUse for behavior tied to a breakpoint or browser event. Introduce custom composables where the feature has reactive behavior worth extracting.
 
+Use the shared `usePagination` composable to derive numbered entries, overflow indicators, and previous and next pages from the current and total page counts. The page owns the URL and the API result, and the pagination component renders the controls.
+
 ## Contracts and Lifecycle
 
 - Use a descriptive named `use*` export and return only the state and methods its callers need. Prefer an existing VueUse helper for debounce, media queries, or listeners where it fits.

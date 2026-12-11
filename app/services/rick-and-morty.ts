@@ -23,12 +23,12 @@ export function getCharacter(id: number, signal?: AbortSignal): Promise<Characte
     return $fetch<Character>(`/character/${id}`, { baseURL, signal });
 }
 
-export async function getEpisodes(ids: readonly number[], signal?: AbortSignal): Promise<Episode[]> {
+export function getEpisodes(ids: readonly number[], signal?: AbortSignal): Promise<Episode[]> {
     if (ids.length === 0)
-        return [];
+        return Promise.resolve([]);
 
-    const episodes = await $fetch<Episode | Episode[]>(`/episode/${ids.join(",")}`, { baseURL, signal });
-    return Array.isArray(episodes) ? episodes : [episodes];
+    return $fetch<Episode | Episode[]>(`/episode/${ids.join(",")}`, { baseURL, signal })
+        .then(episodes => Array.isArray(episodes) ? episodes : [episodes]);
 }
 
 export function getLocation(id: number, signal?: AbortSignal): Promise<Location> {

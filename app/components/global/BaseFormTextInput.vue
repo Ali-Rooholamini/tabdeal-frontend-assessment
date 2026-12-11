@@ -14,6 +14,12 @@ const props = withDefaults(defineProps<{
 const generatedId = useId();
 const inputId = computed(() => props.id || generatedId);
 const value = defineModel<string>({ required: true });
+const input = useTemplateRef<HTMLInputElement>("input");
+
+function clearSearch() {
+    value.value = "";
+    input.value?.focus();
+}
 </script>
 
 <template>
@@ -24,11 +30,13 @@ const value = defineModel<string>({ required: true });
         <div class="relative">
             <input
                 :id="inputId"
+                ref="input"
                 v-model="value"
                 v-bind="$attrs"
                 :type="type"
                 :class="[
-                    'block h-12 w-full rounded border border-line bg-field px-4 text-base text-foreground placeholder:text-muted',
+                    'block h-12 w-full rounded bg-field px-4 text-foreground placeholder:text-muted',
+                    type === 'text' ? 'border border-line' : '',
                     type === 'search' && value ? 'pe-12' : '',
                 ]"
             >
@@ -36,8 +44,8 @@ const value = defineModel<string>({ required: true });
                 v-if="type === 'search' && value"
                 type="button"
                 :aria-label="`Clear ${label}`"
-                class="absolute end-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                @click="value = ''"
+                class="absolute end-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-muted hover:text-foreground"
+                @click="clearSearch"
             >
                 <span aria-hidden="true">×</span>
             </button>

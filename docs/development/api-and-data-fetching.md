@@ -7,6 +7,10 @@ The assessment uses the public Rick and Morty REST API at `https://rickandmortya
 1. **Services own endpoints.** Define endpoint functions in `app/services/`. Services use `$fetch`, accept typed inputs and an abort signal where relevant, and return typed data. Keep route state, notifications, and rendering decisions in their consumers.
 2. **Pages own render-time data.** Call a service from `useAsyncData` when its result contributes to page rendering. Await the composable at the page boundary when setup needs the result. For a request initiated only by an explicit client event, call the service from that handler and manage the event's state there.
 
+### Required Promise Style
+
+Use Promise chains for API calls. Return the request Promise, transform successful responses in `.then()`, handle or translate expected failures in `.catch()`, and clean up caller-owned state in `.finally()` when cleanup is needed. Use this style inside services, page handlers, and async data callbacks. Keep the Nuxt `await useAsyncData(...)` call at the page boundary for SSR. Do not wrap service calls in `async/await` and `try/catch`.
+
 ## Request Lifecycle in Pages
 
 - Use SSR-enabled async data for the initial list and detail views. Key the request by its validated dataset, such as the list query and page or the character ID. Derive displayed state from the async data result. Return a defined, serializable value and keep the handler free of UI side effects.
@@ -19,7 +23,7 @@ The assessment uses the public Rick and Morty REST API at `https://rickandmortya
 | Request | Owner and lifecycle |
 | --- | --- |
 | Initial page data or URL-driven search and pagination | The page uses `useAsyncData` with a typed service. Form events change the URL and the route inputs trigger the fetch. |
-| Independent user action that does not own the rendered route data | An explicit handler calls the service. Return or await the actual request promise, handle its failure, and reset local loading in `finally` when applicable. |
+| Independent user action that does not own the rendered route data | An explicit handler returns the service Promise chain, handles failures in `.catch()`, and resets local loading in `.finally()` when applicable. |
 | Retry or refresh of existing route data | The owning page calls the instance's `refresh()`. |
 
 `await` controls when the rest of page setup continues. Nuxt can participate in SSR without a top-level await when the request is eligible. Keep SSR enabled for both assessment pages. Choose lazy client navigation deliberately and validate the resulting loading state.

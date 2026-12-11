@@ -10,6 +10,7 @@ export default {
                 media: "rgb(var(--color-media) / <alpha-value>)",
                 foreground: "rgb(var(--color-foreground) / <alpha-value>)",
                 muted: "rgb(var(--color-muted) / <alpha-value>)",
+                pagination: "rgb(var(--color-pagination) / <alpha-value>)",
                 line: "rgb(var(--color-line) / <alpha-value>)",
                 accent: "rgb(var(--color-accent) / <alpha-value>)",
                 "on-accent": "rgb(var(--color-on-accent) / <alpha-value>)",
