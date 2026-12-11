@@ -9,6 +9,32 @@ Use TypeScript for new services, route code, and Vue components. Use `<script se
 - Model the API's actual response shape and nullable fields. Use a generic for recurring structures such as pagination. Prefer named interfaces and small unions over elaborate utility types.
 - Use type-only imports when importing a type explicitly. Validate runtime inputs such as route IDs and query values before passing them to a service. Normalize documented shape differences, such as a single episode object versus an array.
 
+## Function Contracts
+
+These conventions apply to both JavaScript and TypeScript.
+
+- Use a destructured options object for functions that take **three or more arguments**. A function with one or two arguments can use positional parameters when their meaning is clear. Use named options earlier when two arguments have interchangeable types or unclear roles.
+- Add a default only when omission is valid and the default describes the intended behavior. For example, an omitted page can mean page 1. Keep a required character ID required. Preserve the difference between an omitted filter, an empty string, and a value supplied intentionally when the contract distinguishes them.
+- Name options after their role in the app. Translate names to upstream query keys in the service. When materially changing a legacy signature, update its callers in the same step. Keep existing signatures intact during unrelated work.
+
+```ts
+interface CharacterListOptions {
+  search?: string
+  page?: number
+  signal?: AbortSignal
+}
+
+function listCharacters({ search, page = 1, signal }: CharacterListOptions) {
+  return requestCharacterPage({ query: { name: search, page }, signal })
+}
+
+listCharacters({ search: 'rick', page: 2, signal })
+```
+
+In this example, `requestCharacterPage` stands for the service's transport call. The call site shows what each value means, and the optional abort signal can be passed independently of search or page.
+
+Use JSDoc in existing JavaScript modules when it clarifies a shared contract. Prefer type declarations for that contract in TypeScript. For linting, use the repository's [script and conventions](../architecture/project-structure.md#package-manager-and-scripts).
+
 ## Verification
 
 Nuxt's generated TypeScript projects are referenced by `tsconfig.json`. Check with `yarn nuxt typecheck` once a compatible checker is installed. The scaffold's checker is pending. The production build and ESLint checks complement the typecheck.
