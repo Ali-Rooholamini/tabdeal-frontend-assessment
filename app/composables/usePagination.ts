@@ -1,20 +1,20 @@
 import type { MaybeRefOrGetter } from "vue";
 
-export function usePagination(page: MaybeRefOrGetter<number>, totalPages: MaybeRefOrGetter<number>) {
-    const previous = computed(() => toValue(page) > 1 ? toValue(page) - 1 : null);
-    const next = computed(() => toValue(page) < toValue(totalPages) ? toValue(page) + 1 : null);
-    const entries = computed(() => {
-        const total = toValue(totalPages);
-        const count = Math.min(5, total);
-        const start = Math.max(1, Math.min(toValue(page) - 2, total - count + 1));
-        const pages = Array.from({ length: count }, (_, index) => start + index);
+export function usePagination(currentPage: MaybeRefOrGetter<number>, totalPages: MaybeRefOrGetter<number>) {
+    const previousPage = computed(() => toValue(currentPage) > 1 ? toValue(currentPage) - 1 : null);
+    const nextPage = computed(() => toValue(currentPage) < toValue(totalPages) ? toValue(currentPage) + 1 : null);
+    const pageEntries = computed(() => {
+        const totalPageCount = toValue(totalPages);
+        const visiblePageCount = Math.min(5, totalPageCount);
+        const firstVisiblePage = Math.max(1, Math.min(toValue(currentPage) - 2, totalPageCount - visiblePageCount + 1));
+        const visiblePages = Array.from({ length: visiblePageCount }, (_, index) => firstVisiblePage + index);
 
-        if (start + count - 1 < total)
-            return [...pages, "after" as const];
-        if (start > 1)
-            return ["before" as const, ...pages];
-        return pages;
+        if (firstVisiblePage + visiblePageCount - 1 < totalPageCount)
+            return [...visiblePages, "after" as const];
+        if (firstVisiblePage > 1)
+            return ["before" as const, ...visiblePages];
+        return visiblePages;
     });
 
-    return { entries, previous, next };
+    return { pageEntries, previousPage, nextPage };
 }

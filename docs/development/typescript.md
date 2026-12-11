@@ -13,6 +13,7 @@ Use TypeScript for new services, route code, and Vue components. Use `<script se
 
 These conventions apply to both JavaScript and TypeScript.
 
+- Name variables for the data they hold and functions for the action they perform. When a file handles several kinds of state, include the subject, such as `searchInput` and `characterListRequestKey`. Use boolean names that read like conditions, such as `isCharacterListLoading`.
 - Use a destructured options object for functions that take **three or more arguments**. A function with one or two arguments can use positional parameters when their meaning is clear. Use named options earlier when two arguments have interchangeable types or unclear roles.
 - Add a default only when omission is valid and the default describes the intended behavior. For example, an omitted page can mean page 1. Keep a required character ID required. Preserve the difference between an omitted filter, an empty string, and a value supplied intentionally when the contract distinguishes them.
 - Name options after their role in the app. Translate names to upstream query keys in the service. When materially changing a legacy signature, update its callers in the same step. Keep existing signatures intact during unrelated work.
