@@ -4,13 +4,7 @@ Use `app/composables/` for reusable reactive behavior or a self-contained piece 
 
 ## Reuse in this project
 
-| Existing code | Assessment fit |
-| --- | --- |
-| `useFormValidation` | Supports existing `BaseForm` fields via provide and inject. Keep it where a retained form needs validation. |
-| `useLoading` | Can support an independent action. For route-owned requests, use the state returned by `useAsyncData`. |
-| `useCurrentDevice` | Wraps VueUse `useMediaQuery` and uses a 1024 px cutoff. Let CSS drive the responsive layout. Use a media query composable when behavior actually depends on a breakpoint. |
-| `useScrollToRef` and `useBackPageTitleProvide` | Inherited helpers. Keep them if the implemented navigation or UI has a real consumer. |
-| `usePagination` | Expects `last_page` and `total`. The catalog uses `info.pages` and `info.count` with the current page in the route. |
+The catalog uses Nuxt async data for request lifecycle and route query parameters for search and pagination. Read the page count from `info.pages` and the result count from `info.count`. Let CSS drive the responsive layout, and use VueUse for behavior tied to a breakpoint or browser event. Introduce custom composables where the feature has reactive behavior worth extracting.
 
 ## Contracts and Lifecycle
 

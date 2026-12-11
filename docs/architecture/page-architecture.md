@@ -28,7 +28,7 @@ Keep character-specific components in `app/components/characters/`. Check `app/c
 
 ### Page Layout and PageContainer
 
-Use the shared `PageContainer` when its layout contract fits. The existing component has slots for a shared top row (`#top-left` and `#top-right`), content before and after the main area (`#before-content` and `#after-content`), and the main content (default slot). Align spacing and slot placement with the assessment design in the shared-UI step.
+Use the shared `PageContainer` to limit content width and set horizontal gutters. Its slots cover a shared top row (`#top-left` and `#top-right`), content before and after the main area (`#before-content` and `#after-content`), and the main content (default slot). Use `as="main"` when the container owns the page's main landmark. A full-bleed header can wrap its own `PageContainer`.
 
 Keep decisions about which page actions to show in the route component. For example, the detail page supplies its back link and destination. Use a Nuxt layout when several routes share a persistent shell.
 

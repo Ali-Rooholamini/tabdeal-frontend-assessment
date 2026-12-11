@@ -1,6 +1,6 @@
 # Design System
 
-Use the [assessment frames](./figma.md) as the visual reference. The app shell uses a dark palette, English, and LTR. The shared-UI step will migrate inherited button and input styles to the assessment tokens.
+Use the [assessment frames](./figma.md) as the visual reference. The app shell uses a dark palette, English, and LTR. Shared components use the assessment tokens.
 
 ## Foundations
 
@@ -41,14 +41,15 @@ Figma Properties confirmed the fills and status colors above. Figma uses `#98989
 
 ## Component Reuse
 
-| Candidate | What to check |
+| Component | Contract |
 | --- | --- |
-| `PageContainer` | Shared page width and spacing. |
-| `PageBackButton` | Accessible detail-to-list link with the correct icon direction and preserved list state. |
-| `BoxContent` | Whether its slots and styling suit episode or location cards. |
-| `BaseButton` | Search submit and other actual controls in the route flows. |
-| `BaseFormTextInput` | A simple labeled search field. Review inherited form validation, digit processing, copy, and password variants before keeping them. |
+| `PageContainer` | Shared width and responsive gutters. The largest content width is 1680 px. |
+| `PageBackButton` | A text-labeled detail-to-list link with a left arrow. Pass its destination from the page, including any validated list query. |
+| `BoxContent` | Episode and location article with a title and a content slot. |
+| `BaseButton` | Native action button. Use `type="submit"` for search. A busy button keeps its accessible label and prevents duplicate activation. |
+| `BaseFormTextInput` | Native labeled text or search input with `v-model`. Keep the accessible label when it is visually hidden. |
+| `NotFound` | Text state with a title, optional caption, and a slot for a recovery action. |
 
-Map uses from both screens and their loading, empty, and error states before removing a primitive. Check Nuxt auto-imported references and package dependencies during cleanup. Keep character-specific UI in the feature as described in [Project Structure](../architecture/project-structure.md#component-structure).
+Keep character-specific UI in the feature as described in [Project Structure](../architecture/project-structure.md#component-structure). Use a native search form and keep submitted route state in the page.
 
 Use native links, buttons, form labels, and landmarks. Provide visible focus, meaningful heading order, and textual status alongside color. See the [Definition of Done](../quality/definition-of-done.md#verification).

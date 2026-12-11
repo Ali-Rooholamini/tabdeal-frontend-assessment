@@ -1,23 +1,20 @@
-<script setup>
-defineProps({
-    isLoading: {
-        type: Boolean,
-        required: false,
-        default: false,
-    },
-    hasRippleEffect: {
-        type: Boolean,
-        required: false,
-        default: true,
-    },
+<script setup lang="ts">
+withDefaults(defineProps<{
+    type?: "button" | "submit" | "reset";
+    disabled?: boolean;
+    isLoading?: boolean;
+}>(), {
+    type: "button",
 });
 </script>
 
 <template>
-    <button :class="{ 'base-button-ripple': hasRippleEffect }" class="btn !rounded-2xl gap-x-2">
-        <slot v-if="isLoading" name="loading">
-            <span class="loading loading-spinner loading-md" />
-        </slot>
-        <slot v-else />
+    <button
+        :type="type"
+        :disabled="disabled || isLoading"
+        :aria-busy="isLoading || undefined"
+        class="inline-flex min-h-12 items-center justify-center gap-2 rounded px-4 py-3 font-medium bg-accent text-on-accent hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+        <slot />
     </button>
 </template>

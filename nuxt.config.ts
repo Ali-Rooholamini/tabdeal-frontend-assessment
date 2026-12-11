@@ -4,7 +4,6 @@ export default defineNuxtConfig({
         "@nuxt/image",
         "@nuxtjs/tailwindcss",
         "@vueuse/nuxt",
-        "nuxt-toast",
         "nuxt-svg-sprite-icon",
     ],
 
@@ -13,7 +12,6 @@ export default defineNuxtConfig({
     devtools: { enabled: true },
     devServer: { port: 3000 },
 
-    css: ["~/assets/styles/custom.css"],
     tailwindcss: {
         cssPath: "~/assets/styles/main.css",
         viewer: false,
@@ -22,7 +20,6 @@ export default defineNuxtConfig({
     components: [
         "~/components/global",
         "~/components/common",
-        "~/components/template",
     ],
 
     image: {
@@ -37,14 +34,6 @@ export default defineNuxtConfig({
 
     eslint: {
         config: { standalone: true },
-    },
-
-    toast: {
-        settings: {
-            rtl: false,
-            timeout: 5000,
-            position: "bottomCenter",
-        },
     },
 
     app: {

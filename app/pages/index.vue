@@ -3,7 +3,7 @@ useHead({ title: "Rick and Morty Characters" });
 </script>
 
 <template>
-    <main>
+    <PageContainer as="main">
         <h1>Rick and Morty Characters</h1>
-    </main>
+    </PageContainer>
 </template>
