@@ -10,7 +10,7 @@ The frame layout is the visual reference. The live API determines real item coun
 
 Use Figma in read-only mode. Start with the linked selection, then inspect the relevant frame or layer where precise values are needed. Reuse prior screenshots and measurements while the design is current. Capture palette, typography, spacing, sizing, and relevant assets before aligning the [design system](./design-system.md).
 
-All four frames were inspected in the browser during planning. Exact token values and authenticated layer access through MCP still need verification.
+The four frames and selected layers were inspected in the signed-in Figma browser through Properties. See the [design system](./design-system.md) for the verified values and accessibility adjustments. MCP layer access has not been verified.
 
 ## 3. Call Budget (Agents)
 

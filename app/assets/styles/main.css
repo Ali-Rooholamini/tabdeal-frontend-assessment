@@ -2,23 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-    box-sizing: border-box;
+@font-face {
+    font-family: "Rubik";
+    src: url("@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 300 900;
+    font-display: swap;
 }
 
-body {
-    padding: 0px;
-    margin: 0px;
-    font-family: IRANYekanXFaNum, Tahoma, sans-serif;
-}
+@layer base {
+    :root {
+        color-scheme: dark;
+        --color-canvas: 44 46 48;
+        --color-hero: 14 14 14;
+        --color-surface: 43 53 56;
+        --color-field: 59 61 63;
+        --color-media: 64 66 68;
+        --color-foreground: 255 255 255;
+        --color-muted: 170 170 170;
+        --color-line: 136 141 143;
+        --color-accent: 178 223 40;
+        --color-on-accent: 14 14 14;
+        --color-info: 10 215 241;
+        --color-positive: 0 255 128;
+        --color-negative: 255 30 0;
+    }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-input,
-textarea {
-    font-family: IRANYekanXFaNum, Tahoma, sans-serif;
+    body {
+        @apply bg-canvas font-sans text-foreground;
+    }
+
+    :focus-visible {
+        @apply outline outline-2 outline-offset-2 outline-accent;
+    }
 }

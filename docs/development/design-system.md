@@ -1,16 +1,43 @@
 # Design System
 
-Use the [assessment frames](./figma.md) as the visual reference. The target UI is dark, English, and left-to-right. The app shell uses English and LTR. The inherited light palette will be replaced in the design-token phase.
+Use the [assessment frames](./figma.md) as the visual reference. The app shell uses a dark palette, English, and LTR. The shared-UI step will migrate inherited button and input styles to the assessment tokens.
 
 ## Foundations
 
 - Define a small set of CSS color tokens in the global styles and expose their semantic names in Tailwind. Cover page background, card and input surfaces, primary and muted text, accents, status, and focus. Components use the semantic tokens. Keep literal color values in the token definitions.
-- Read exact color, type, spacing, radius, and gradient values from the design before implementing the palette. Check text and focus contrast, particularly against dark surfaces.
+- Use Figma Properties for authored color, typography, spacing, and radius values. Check text and focus contrast against their actual backgrounds.
 - Follow the mobile and desktop layouts in Figma. Choose breakpoints for the content layout and check intermediate widths. Use a single column on narrow views and expand the grid when there is room. API pagination determines the number of characters per page.
 
 ### Token reference
 
-During the design-token and shared-UI phase, record the verified color values, CSS token names, Tailwind utilities, and intended uses here as part of the same change that defines them in code. Add the typography, spacing, radius, gradient, and responsive decisions that the two pages use. Update this reference alongside future token changes.
+The CSS source is [main.css](../../app/assets/styles/main.css). Tailwind utilities reference those custom properties and support opacity modifiers. Use the role that matches the UI and update this table when a token changes.
+
+| Tailwind role | CSS token | Color | Intended use |
+| --- | --- | --- | --- |
+| `canvas` | `--color-canvas` | `#2C2E30` | Main background of both pages |
+| `hero` | `--color-hero` | `#0E0E0E` | Dark base under the search and character headers |
+| `surface` | `--color-surface` | `#2B3538` | Figma card fill `#0AD7F1` at 4% composited over `canvas` |
+| `field` | `--color-field` | `#3B3D3F` | Search field fill |
+| `media` | `--color-media` | `#404244` | Character tile fill and image fallback |
+| `foreground` | `--color-foreground` | `#FFFFFF` | Headings, names, and main copy |
+| `muted` | `--color-muted` | `#AAAAAA` | Dates, field hints, and unknown status text |
+| `line` | `--color-line` | `#888D8F` | Visible borders on interactive fields |
+| `accent` | `--color-accent` | `#B2DF28` | Primary action, current page, and focus outline |
+| `on-accent` | `--color-on-accent` | `#0E0E0E` | Text on lime action surfaces |
+| `info` | `--color-info` | `#0AD7F1` | Episode codes and location metadata |
+| `positive` | `--color-positive` | `#00FF80` | Alive indicator beside a text label |
+| `negative` | `--color-negative` | `#FF1E00` | Dead indicator beside a text label |
+
+Figma Properties confirmed the fills and status colors above. Figma uses `#989898` for dates. The lighter `muted` role reaches at least 4.5:1 on both `surface` and `field`. The field border and focus outline are implementation choices for visible control boundaries. Use `foreground` for status text and the status colors for indicators.
+
+### Typography and geometry
+
+- Use Rubik. The app self-hosts its variable Latin WOFF2 with `font-display: swap` and falls back to the system sans stack.
+- Inspected desktop text uses 32 px and weight 500 for the character heading, 24 px and weight 500 for section titles, 20 px and weight 700 for episode names, and 16 px for metadata. Episode codes use weight 500 and dates use 400.
+- The design reference frames are 360 px and 1920 px wide. These are reference widths. The layout adapts between them.
+- The desktop search group uses 16 px padding and gaps with an 8 px group radius. The field and button are 48 px high with 4 px radii. The episode card uses 16 px padding and radius. The headers use a gradient with `canvas` and `hero` stops.
+
+[Rubik font source](https://fontsource.org/fonts/rubik)
 
 ## Component Reuse
 
