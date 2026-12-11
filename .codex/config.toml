@@ -1,0 +1,28 @@
+# Shared, repository-scoped Codex behavior. Loaded only when the project is trusted.
+# Keep personal model, approval, provider preferences and API keys in ~/.codex/config.toml.
+# Setup (tokens, uv): docs/ai/mcp-setup.md
+
+[agents]
+enabled = true
+# Up to 10 spawned threads: mr-review runs one reviewer per MR in parallel.
+# A normal review or implementation still runs a single reviewer pass.
+max_concurrent_threads_per_session = 10
+
+# Figma via the official remote server. OAuth with the shared team design account (`codex mcp login figma`), no token in env.
+# Read-only: only the design-context tools below are exposed, matching the Claude allow/deny rules.
+# The Figma file links and the call-budget rules live in docs/development/figma.md, not here.
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+enabled_tools = [
+  "get_design_context",
+  "get_metadata",
+  "get_screenshot",
+  "get_variable_defs",
+  "search_design_system",
+  "get_libraries",
+  "download_assets",
+  "whoami",
+]
+required = false
+startup_timeout_sec = 30
+tool_timeout_sec = 60
