@@ -402,1575 +402,226 @@ Existing code that uses `try/catch` around API calls, positional 3+ arguments, q
 # API and Data Fetching
 
 > **Status:** Active
-> **Scope:** API infrastructure, service ownership, endpoint contracts, caching, authentication, request lifecycle, loading/error handling, cancellation, page-level fetching, and data-flow conventions.
-> **Related:** [Page Architecture](../architecture/page-architecture.md), [Project Structure and Nuxt Layers](../architecture/project-structure-and-layers.md), [Stores](./stores.md), [Composables](./composables.md), [JavaScript and TypeScript](./javascript-typescript.md)
+> **Scope:** Service ownership, request lifecycle, AsyncData, event-driven requests, client data reuse/invalidation, and public cache isolation.
+> **Related:** [Page Architecture](../architecture/page-architecture.md), [Nuxt Standards](./nuxt.md), [Composables](./composables.md), [Stores](./stores.md), [SEO](./seo.md)
 
-This application is a client-side Nuxt panel. API requests are performed from the client through the project's configured API infrastructure.
+These are standards for new and materially changed Buyer flows. Existing code is evidence of current behavior, not a requirement to reproduce legacy mistakes. The [rendering matrix](./nuxt.md#rendering-matrix) owns route declarations and their current matching limitations.
 
-All backend operations must be represented by named service functions.
+## Choose by lifecycle
 
-Pages, components, stores, and templates must not construct endpoint URLs or create ad-hoc Axios clients directly.
+HTTP method alone does not determine request ownership.
 
-The standard request path is:
+| Request purpose | Standard |
+| --- | --- |
+| Initial page data or setup/render-owned reactive data | `useAsyncData` + a service function |
+| User-triggered search, explicit filters, load more, or an independent manual request | Handler/method + a service function |
+| Refresh an existing AsyncData source | Its `refresh()` method, or targeted `refreshNuxtData` from another owner |
+| Mutation such as profile update, favorite toggle, or form submit | Handler + a service function, followed by intentional state reconciliation |
 
-```text
-Page / Store Action
-        ↓
-Plain Service Function
-        ↓
-Shared API Wrapper
-useShopApi / useCoreApi / useFinanceApi / useAuthApi
-        ↓
-Configured Axios Instance
-        ↓
-Backend API
-```
+A GET may be event-driven. An SSR search route may render a shell while fetching results only after interaction. Conversely, URL-driven search that owns initial rendered content needs setup-owned data. Do not move required public content to client events merely to avoid SSR work.
 
-Each layer in this flow has a distinct responsibility and those responsibilities must remain separated.
+The page normally coordinates page requests. Components receive props and emit actions; shared state may justify store coordination, and reusable reactive behavior may justify a composable. Shared auth initialization is infrastructure. See [Page Architecture](../architecture/page-architecture.md) for boundaries and exceptions.
 
----
+## Service modules and transport
 
-# API Infrastructure
+`app/services/` contains plain JavaScript/TypeScript modules, not composables. Each exported function names a backend operation, owns its endpoint/method/query/body, calls `$shopApi`, and returns the request Promise.
 
-The application provides configured Axios instances for different backend domains.
-
-Current clients include:
-
-```text
-Shop API
-Core API
-Finance API
-Auth API
-```
-
-They are accessed through the shared API wrapper composables:
+Representative existing service:
 
 ```js
-useShopApi()
-useCoreApi()
-useFinanceApi()
-useAuthApi()
-```
-
-The configured Axios and API-wrapper layers own shared transport behavior such as:
-
-* API base URLs;
-* default request headers;
-* API-instance selection;
-* authentication headers;
-* request data mapping;
-* response interceptors;
-* global `401` handling;
-* request cancellation infrastructure;
-* optional GET caching;
-* environment-specific API configuration.
-
-Do not create new Axios instances inside:
-
-* service modules;
-* pages;
-* stores;
-* components;
-* normal feature composables.
-
-A new Axios instance should only be introduced as an intentional infrastructure-level change.
-
----
-
-# Service Modules Are Not Composables
-
-Files inside `services/` are plain JavaScript or TypeScript modules.
-
-They are **not Vue or Nuxt composables**.
-
-A service function:
-
-1. represents a named backend business operation;
-2. constructs the request required for that operation;
-3. calls the appropriate shared API wrapper;
-4. returns the resulting Promise.
-
-For example:
-
-```js
-export function updateProductCategory({ categoryId, title }) {
-    const data = {
-        title,
-    };
-
-    return useShopApi().put(`/category/update/${categoryId}`, {
-        data,
-    });
+export function getUserFavorites(query = { type: "product" }) {
+    const { $shopApi } = useNuxtApp();
+    return $shopApi("favorites", { query });
 }
 ```
 
-`updateProductCategory()` is a plain service function.
+Service functions may obtain the injected client through `useNuxtApp()` when invoked in an active Nuxt application context. Resolve context synchronously before asynchronous work; do not resolve it at module import time, assume it survives arbitrary `await` boundaries, or call these modules as independent Nitro server services. If a new flow needs explicit client injection or request options, establish that contract deliberately.
 
-By contrast:
+Services return `$fetch`'s parsed response body, not an Axios response wrapper. A nested `data` property in current consumers comes from the backend envelope. Keep UI loading, toasts, modals, navigation, and page-specific transformations outside services. Do not build normal backend endpoint URLs directly in pages/components or create a new `$fetch.create()` per operation.
 
-```js
-useShopApi()
-useCoreApi()
-useFinanceApi()
-useAuthApi()
-```
+### Shared API and authentication
 
-belong to the API infrastructure layer and expose access to the configured API clients.
+`app/plugins/api.js` creates `$shopApi` with `$fetch.create()`. It supplies `runtimeConfig.public.shopBasePath`, JSON headers, cookie-based bearer authentication when a token exists, and shared 401 handling through `REMOVE_USER_LOGIN_STATES()`. It does not currently implement a general retry policy, response normalization, or automatic AsyncData invalidation.
 
-The relationship is:
+`useSecureCookie` chooses the development or secure production cookie name. `app/plugins/auth.js` calls the auth store's current-user request when logged in. These are universal plugins: review both SSR and browser execution before changing them.
 
-```text
-Service Function
-      ↓
-API Wrapper
-      ↓
-Axios Instance
-```
+Normal services must not duplicate authorization headers or global unauthorized handling. The existence of an authenticated client does not make its results suitable for shared rendering. See [Public SWR isolation](#public-swr-isolation).
 
-Do not turn normal endpoint service functions into composables unnecessarily.
+## Setup and render-owned data
 
----
+Use `useAsyncData` to own Nuxt-aware request state, server rendering, payload transfer, hydration, and keyed reuse. The service still owns transport.
 
-# API Wrapper Responsibilities
-
-The shared API wrapper owns behavior common to service functions.
-
-Its responsibilities include:
-
-* selecting the correct configured Axios instance;
-* mapping the project's `data` request convention to Axios;
-* attaching current authentication information;
-* providing request-controller infrastructure;
-* supporting optional GET caching;
-* exposing consistent `get`, `post`, `put`, and `delete` methods.
-
-Service functions must not reproduce these responsibilities independently.
-
-For example, a normal service should not manually:
-
-* read the current auth token;
-* construct an `Authorization` header;
-* instantiate Axios;
-* translate project request data into Axios `params`;
-* implement its own generic cache;
-* recreate shared cancellation infrastructure.
-
----
-
-## Request Data Mapping
-
-The project intentionally uses a consistent `data` property in service functions.
-
-The API wrapper translates it according to the HTTP method.
-
-```text
-GET
-data → query parameters
-
-DELETE
-data → query parameters
-
-POST
-data → request body
-
-PUT
-data → request body
-```
-
-For example:
+Representative list shape, with pagination returned as data rather than written as a handler side effect:
 
 ```js
-return useShopApi().get(`/category/${slug}`, {
-    data: query,
-});
+import { getShopProducts } from "~/services/shops";
+
+const route = useRoute();
+const page = ref(1);
+const shopId = computed(() => route.params.shop_id);
+const dataKey = computed(() => `shop-${shopId.value}-catalog`);
+
+const { data, status, error, refresh } = useAsyncData(
+    dataKey,
+    () => getShopProducts(shopId.value, { page: page.value })
+        .then(({ data: { data: products, meta } }) => ({ products, meta })),
+    { watch: [page] },
+);
+
+const totalPages = computed(() => data.value?.meta.last_page ?? 0);
 ```
 
-is translated by the wrapper into a GET request with query parameters.
+This illustrates lifecycle and the envelope used by existing list consumers; verify shop identifiers and backend contracts for the flow being changed. The key represents one current catalog per shop. Reset pagination when changing filters/shop context, before requesting the new dataset.
 
-Similarly:
+### With and without await
+
+`useAsyncData` does **not** require `await` for SSR participation. Without it, setup continues and returned refs may initially contain defaults/`undefined`; render loading, failure, and empty states deliberately. Nuxt waits for eligible server requests before rendering.
+
+Use `await useAsyncData(...)` when following setup code actually depends on completion. Do not add/remove `await` as a style change. It does not override `server: false`, `immediate: false`, or lazy execution. With `server: false`, initial data waits until hydration completes even when the call is awaited in client setup. Use `lazy` intentionally when choosing non-blocking client navigation, and validate the resulting loading UX.
+
+### Handler purity and hydration
+
+Handlers obtain and return data. Do not mutate unrelated refs/stores, pagination state, or UI inside them, and do not put mutations, navigation, or toasts in them. Payload reuse can skip the handler on hydration, leaving side-effect state inconsistent with server HTML.
+
+Return a defined, serializable data shape. Use meaningful empty results such as an empty array instead of relying on `undefined`/`null` as a successful payload; do not fabricate a resource to conceal a failure. Derive render state from hydrated data with computed values. When an existing stateful composable requires synchronization, do so outside the handler with explicit initial/timing behavior and validate SSR and hydration.
+
+Nuxt 4 defaults AsyncData to shallow data refs. Replacing `data.value` makes updates observable; mutating nested objects/arrays in place may not. Choose `deep: true` only when the source needs deep reactivity, consistently across same-key callers.
+
+### Keys, shared state, and reactive inputs
+
+An explicit key is dataset identity. Include shop/resource/user context when datasets must remain independent. A computed key can track changing route parameters; a string captured once in setup does not become reactive by itself.
+
+Not every filter must be in the key: one key may intentionally represent the current filtered result for a shop, with reactive dependencies driving refetches. Include filter/page values when independent result variants must coexist. Two independently configured lists must not share one key merely because both fetch products.
+
+Same-key calls share `data`, `error`, `status`, and `pending` refs. Keep `handler`, `deep`, `transform`, `pick`, `getCachedData`, and `default` compatible across callers. Options such as `server`, `lazy`, `immediate`, `dedupe`, and `watch` can differ, but their combined behavior must still represent one coherent source. Reuse an existing value through `useNuxtData` when another fetch owner is unnecessary.
+
+Track dependencies through a reactive key, `watch`, or an intentional explicit refresh. Keep handler inputs and watched/debounced inputs aligned; watching a value without updating the actual request parameters is insufficient. Avoid redundant refetch mechanisms for the same change.
+
+User-specific keys and state need a login/logout/account-switch invalidation policy. A fixed user-data key is not a cross-user isolation strategy.
+
+### Loading, errors, and cancellation
+
+Use AsyncData's lifecycle refs for its requests. `status` distinguishes `idle`, `pending`, `success`, and `error`; `pending` alone does not distinguish an idle/deferred request from a completed one. Treat success with no items separately from request failure. Provide retry where appropriate.
+
+Keep older requests from committing results for newer user intent. AsyncData deduplication does not fix an incorrect key or stale parameters. Transport cancellation requires propagation of an abort signal through a service to `$fetch`; current Buyer services do not expose a general signal option. Do not claim network cancellation simply because an AsyncData execution was superseded.
+
+## Event-driven requests
+
+Search after interaction, infinite scroll, explicit filtering, and mutations may call services directly. Use local `useLoading()` state, keep independent requests separate, and release loading in `finally`, including failure/cancellation paths.
+
+A wrapper must return the actual request Promise when a caller awaits or composes its lifecycle. Declaring a wrapper `async` without returning or awaiting its request resolves too early. Do not swallow failures if a composing caller must observe them.
+
+For example, a page-owned profile submission can compose the service lifecycle:
 
 ```js
-return useShopApi().post("/category/create", {
-    data,
-});
-```
+import { updateUserProfile } from "~/services/customers";
 
-uses `data` as the POST request body.
+const { isLoading, enableLoading, disableLoading } = useLoading();
 
-Do not replace this project convention inside service functions with raw Axios-specific patterns such as:
-
-```js
-{
-    params: ...
-}
-```
-
-unless the shared API abstraction itself is intentionally being changed.
-
-The project API wrapper is the source of truth for transport mapping.
-
----
-
-# Service Ownership
-
-Endpoint functions must live in the service module that owns the corresponding business domain.
-
-Service placement follows the project's general ownership architecture.
-
----
-
-## Root Services
-
-Use root-level services for functionality that is:
-
-* application-wide;
-* genuinely shared;
-* product-independent;
-* not owned by one specific product layer.
-
-For example:
-
-```text
-app/services/
-├── ticket.js
-├── authentication.js
-├── profile.js
-└── ...
-```
-
-A support-ticket API used across the panel belongs to root ownership rather than a product layer.
-
----
-
-## Product-Layer Services
-
-Endpoints owned by one product must remain inside that product layer.
-
-For example:
-
-```text
-app/layers/starshop/services/
-├── category.js
-├── product.js
-├── analytics.js
-└── ...
-```
-
-StarShop-specific API operations belong to StarShop.
-
-They must not be moved into root services merely because they are backend calls.
-
-Likewise, another product layer must not consume StarShop's private service implementation.
-
-If an operation becomes genuinely shared across products, reassess its ownership according to [Project Structure and Nuxt Layers](../architecture/project-structure-and-layers.md).
-
----
-
-# Service Module Organization
-
-Group service functions by **business domain or responsibility**.
-
-Prefer:
-
-```text
-ticket.js
-category.js
-product.js
-analytics.js
-order.js
-```
-
-Avoid organization primarily by HTTP method:
-
-```text
-get.js
-post.js
-requests.js
-api.js
-```
-
-when those files mix unrelated business operations.
-
-A service module may expose individual named exports:
-
-```js
-export function getSellerTickets() {}
-export function createSellerTicket() {}
-```
-
-and may optionally expose a grouped object when useful:
-
-```js
-export const categoryServices = {
-    getProductCategories,
-    createProductCategory,
-    updateProductCategory,
-    deleteProductCategory,
-};
-```
-
-The named functions remain the actual service contracts.
-
----
-
-# Service Function Responsibilities
-
-A service function owns the backend transport contract for one business operation.
-
-It may define:
-
-* endpoint path;
-* HTTP method;
-* path parameters;
-* query/request data;
-* request-body construction;
-* request-specific headers;
-* request-specific cache configuration;
-* other request-specific transport options.
-
-For example:
-
-```js
-export function createProductCategory({ store_id, title }) {
-    const data = {
-        store_id,
-        title,
-    };
-
-    return useShopApi().post("/category/create", {
-        data,
-    });
-}
-```
-
-Keeping request data in an explicit `data` variable is preferred when it improves readability, especially for create/update operations.
-
-A normal service function should remain transport-focused.
-
-It should not normally own:
-
-* component state;
-* page state;
-* loading state;
-* toast/UI feedback;
-* navigation;
-* modal behavior;
-* generic error presentation;
-* page-specific response transformation;
-* UI lifecycle behavior.
-
-Prefer:
-
-```text
-Service
-→ build and return request
-
-Page / Store
-→ handle result and UI flow
-```
-
----
-
-# Service Function Naming
-
-Name service functions after the business operation they perform.
-
-Prefer:
-
-```js
-getProducts()
-createProduct()
-updateProductStatus()
-deleteProductCategory()
-getSellerTickets()
-```
-
-Avoid transport-oriented names such as:
-
-```js
-request()
-fetchData()
-callApi()
-sendRequest()
-```
-
-unless the function itself is generic API infrastructure.
-
----
-
-# Service Function Arguments
-
-Follow the project's JavaScript/TypeScript function-argument convention.
-
-When a service function requires **three or more inputs**, use a destructured object parameter.
-
-Prefer:
-
-```js
-export function createCategory({
-    title,
-    store_id,
-    parent_id = null,
-}) {
-    const data = {
-        title,
-        store_id,
-        parent_id,
-    };
-
-    return useShopApi().post("/category/create", {
-        data,
-    });
-}
-```
-
-over:
-
-```js
-createCategory(title, store_id, parent_id);
-```
-
-For one or two arguments, positional parameters are acceptable when their meaning remains clear.
-
-For example:
-
-```js
-getFaqById(faqId);
-```
-
-or:
-
-```js
-getProductCategories(slug, query);
-```
-
-A destructured object may still be used with fewer arguments when it materially improves clarity or extensibility.
-
-Legacy positional signatures are not automatically precedent for new contracts.
-
----
-
-# Request and Response Contracts
-
-Do not guess backend request or response contracts.
-
-Before implementing behavior that depends on an API response, establish the actual contract from reliable evidence such as:
-
-* backend/task requirements;
-* documented API contracts;
-* project types;
-* actual backend payload examples;
-* existing verified consumers;
-* available integrations or tools.
-
-Do not implement speculative response normalization such as:
-
-```js
-payload.items
-    ?? payload.results
-    ?? payload.data
-    ?? payload.list
-```
-
-simply because the real contract is unknown.
-
-If required backend information is unavailable, surface the missing contract instead of silently inventing one.
-
----
-
-## Types
-
-Define request and response types for new or materially changed service contracts where the relevant code supports typing.
-
-TypeScript migration may remain incremental in legacy JavaScript areas.
-
-However, new work should not increase contract ambiguity.
-
-Do not hide an unknown API contract behind:
-
-```ts
-any
-```
-
-or broad heuristic transformation logic.
-
-Unknown contracts should remain visible as missing information until they can be established reliably.
-
----
-
-# Authentication
-
-Authentication is an API-infrastructure responsibility.
-
-Normal service functions must not manually retrieve or attach the current auth token.
-
-The shared API wrapper owns attaching the current authentication context.
-
-Conceptually:
-
-```text
-Service Function
-      ↓
-API Wrapper
-      ↓
-Current Auth State
-      ↓
-Authorization Header
-      ↓
-Axios Instance
-```
-
-Global unauthorized-response behavior is handled by the configured Axios infrastructure.
-
-A `401` response may trigger shared authentication cleanup and navigation according to the existing authentication infrastructure.
-
-Service functions may still provide request-specific headers when required by the backend operation.
-
-For example:
-
-```js
-return useShopApi().post("/support/ticket/create", {
-    data: formData,
-    headers: {
-        "Content-Type": "multipart/form-data",
-    },
-});
-```
-
-Do not duplicate generic authentication headers inside individual services.
-
----
-
-# Caching
-
-The project provides optional GET caching through the shared API infrastructure.
-
-Caching is **opt-in**.
-
-A GET request should only use the cache when the owning service explicitly determines that temporarily reusing its result is appropriate.
-
-Example:
-
-```js
-export function getSomeReferenceData(query) {
-    return useShopApi().get("/reference-data", {
-        data: query,
-        cache: true,
-        cacheTTL: 5 * 60 * 1000,
-    });
-}
-```
-
-The consuming page should not need to know whether the endpoint is cached.
-
-Cache policy belongs to the service/API contract.
-
----
-
-## Cache Eligibility
-
-Good cache candidates generally:
-
-* change infrequently;
-* have a clear acceptable freshness window;
-* are safe to reuse;
-* are not expected to update immediately after a mutation.
-
-Examples may include stable reference or lookup data.
-
-Use particular care with:
-
-* authenticated user data;
-* balances;
-* carts;
-* rapidly changing analytics;
-* mutation-sensitive lists;
-* live operational state.
-
-Caching must be based on freshness requirements, not simply used to reduce request count.
-
----
-
-## Cache Is Opt-In for Reading and Writing
-
-When a request specifies:
-
-```js
-cache: true
-```
-
-the API infrastructure may reuse an existing valid cache entry and may store the request result.
-
-When caching is not enabled, the request must not silently reuse a previously cached value merely because one exists.
-
-Conceptually:
-
-```text
-cache: true
-→ cache read allowed
-→ cache write allowed
-
-cache: false
-→ perform backend request
-```
-
-Caching behavior should remain explicit and predictable.
-
----
-
-## Cache Keys
-
-A cache key must uniquely identify the backend request being reused.
-
-Every request characteristic capable of changing the result must be considered.
-
-Depending on the operation, this may include:
-
-* API/backend domain;
-* endpoint path;
-* request/query data;
-* authentication identity;
-* other request-specific context.
-
-Two requests that can legitimately return different data must not accidentally share the same cache entry.
-
-Authenticated requests require particular care.
-
----
-
-## Cache TTL
-
-Cached entries must expire.
-
-The shared cache infrastructure provides a default TTL.
-
-A service may provide a custom `cacheTTL` when the endpoint has a meaningful freshness requirement different from the default.
-
-Do not introduce arbitrary long TTLs solely for performance.
-
----
-
-## Cache Invalidation
-
-Mutable cached data requires an invalidation strategy.
-
-If a mutation changes data that may exist in cache, ensure the application does not continue presenting an outdated cached response.
-
-Potential strategies include:
-
-* removing the affected cache entry;
-* clearing an appropriate cache scope;
-* explicitly performing a non-cached refresh;
-* introducing a future domain-specific invalidation strategy.
-
-Do not enable caching for mutation-sensitive data when its invalidation behavior is unknown.
-
----
-
-## Authentication and Cache Isolation
-
-Authenticated cached data must never leak between user identities.
-
-When authentication identity changes, such as:
-
-```text
-logout
-login as another user
-session replacement
-```
-
-authentication-sensitive cache state must be invalidated or otherwise isolated.
-
-Do not assume that URL and query data alone provide sufficient identity for authenticated cache entries.
-
----
-
-## In-Flight Request Caching
-
-The caching infrastructure may store an in-flight request Promise.
-
-This can allow identical concurrent GET requests to reuse the same backend request.
-
-Conceptually:
-
-```text
-Request A
-      ┐
-      ├──> Same in-flight Promise
-      │
-Request B
-      ┘
-```
-
-A cached Promise is not equivalent to a permanently successful response.
-
-If the underlying request fails or is canceled, the failed Promise must not remain reusable as a valid cache entry.
-
----
-
-## Failed Cached Requests
-
-Rejected or canceled cached requests must be removed so that later retries can perform a new backend request.
-
-A transient failure must not remain cached until normal TTL expiration.
-
-Cancellation cleanup performed during route navigation does not remove the need to correctly handle other rejected cached requests.
-
----
-
-# Page-Level Data Fetching
-
-Pages own page-level data fetching and orchestration.
-
-The normal flow is:
-
-```text
-Page
- ↓
-Service Function
- ↓
-Backend
- ↓
-Response
- ↓
-Page State
- ↓
-Component Props
-```
-
-Components should generally not initiate page-level business requests themselves.
-
-When a component interaction requires backend work:
-
-```text
-Component
-   ↓ emit
-Page
-   ↓
-Service Function
-   ↓
-Backend
-   ↓
-Page State
-   ↓ props
-Component
-```
-
-Follow documented exceptions in [Page Architecture](../architecture/page-architecture.md) when moving a request to the page would create a worse architecture.
-
----
-
-# Promise-Based Request Flow
-
-For normal page and UI API flows, use the project's Promise chaining convention:
-
-```js
-service()
-    .then(...)
-    .catch(...)
-    .finally(...);
-```
-
-Example:
-
-```js
-getProductCategories(route.params.shop_id, query)
-    .then(({ data }) => {
-        categories.value = data.data.data;
-    })
-    .catch((error) => {
-        errorMessage(error);
-    })
-    .finally(() => {
-        disableLoading();
-    });
-```
-
-Do not convert ordinary request flows to:
-
-```js
-try {
-    await ...
-}
-catch {
-    ...
-}
-finally {
-    ...
-}
-```
-
-merely as a stylistic preference.
-
-Promise chaining is the normal project convention because it keeps:
-
-* success handling;
-* error handling;
-* loading cleanup;
-* lifecycle transitions;
-
-visually consistent across the codebase.
-
-Another asynchronous control-flow style may be used when the operation genuinely benefits from it—for example, when several sequential asynchronous steps would be significantly clearer—but it should not replace the normal project request pattern without a reason.
-
----
-
-# Request Lifecycle
-
-Every user-visible request flow must deliberately consider the lifecycle states relevant to that operation.
-
-These may include:
-
-* idle;
-* loading;
-* success;
-* success with empty data;
-* error;
-* cancellation;
-* retry;
-* cleanup;
-* stale-request protection.
-
-Not every request requires visible UI for every state.
-
-However, the states must be considered rather than omitted accidentally.
-
----
-
-# Loading State
-
-Use the shared `useLoading()` composable for ordinary request loading state.
-
-Do not introduce arbitrary request booleans such as:
-
-```js
-const loading = ref(false);
-```
-
-when `useLoading()` already represents the required lifecycle.
-
-The standard pattern is:
-
-```js
-const {
-    isLoading,
-    enableLoading,
-    disableLoading,
-} = useLoading();
-```
-
----
-
-## Standard Fetch Flow
-
-A normal primary page request follows:
-
-```js
-function fetchCategories() {
+function submitProfile(payload) {
     if (isLoading.value)
         return;
 
     enableLoading();
-
-    getProductCategories(route.params.shop_id)
-        .then(({ data }) => {
-            categories.value = data.data.data;
-        })
-        .catch((error) => {
-            errorMessage(error);
-        })
-        .finally(() => {
-            disableLoading();
-        });
+    return updateUserProfile(payload).finally(disableLoading);
 }
 ```
 
-Conceptually:
+The submitting UI must handle the resulting rejection and success state. The busy guard returns no Promise, so callers must account for that outcome instead of blindly chaining `.finally()` on every invocation.
 
-```text
-Loading Guard
-      ↓
-enableLoading()
-      ↓
-Service Request
-      ↓
-.then / .catch
-      ↓
-.finally
-      ↓
-disableLoading()
-```
+### Search, filters, and pagination
 
-Loading cleanup belongs in `.finally()` so it executes after both successful and failed requests.
+- Debounce typing where appropriate. A debounce reduces request frequency but does not prevent an older response overwriting newer intent.
+- Capture the query/filter/page associated with a request. Ignore stale responses or cancel superseded requests through a supported transport contract.
+- Reset accumulated results, pagination, and load-more state before a new search/filter dataset is requested. Empty search and failed search must have deliberate UI behavior.
+- For paginated replacement, replace the current page's result. For load more, append only to the dataset that initiated the request.
+- Check `current_page < last_page`, or the verified backend equivalent. The presence or absence of `last_page` alone is not a load-more condition.
+- Prevent overlapping initial/load-more requests and duplicate appends. Advance a page only when it can be committed, or roll it back on failure so retries cannot skip data.
+- Return the load-more Promise through every wrapper so observers and loading indicators track completion.
 
----
+The initial list may still belong to AsyncData, with subsequent scrolling owned by events. Do not create an AsyncData source per appended page by default. Public pagination also needs URL/crawl behavior defined by [SEO pagination](./seo.md#pagination).
 
-# Loading Guards
+## Data reuse and invalidation
 
-Prevent duplicate execution when an action must not run while the same action is already in progress.
+These mechanisms have different owners:
 
-Example:
+| Mechanism | What it does |
+| --- | --- |
+| Nitro route SWR | Caches rendered route output on the server/deployment platform and revalidates according to its policy. |
+| AsyncData payload and keyed state | Transfers eligible server results through hydration and shares the current source within the Nuxt app. |
+| `getCachedData` | Decides whether an execution can reuse a value instead of running its handler. |
+| `useNuxtData(key)` | Accesses the existing keyed value; creates no backend request or separate cache. |
+
+Payload hydration is not a promise of permanent caching across navigation. Static payload reuse depends on payload extraction/output; Nuxt can clean up keyed state when consumers are gone. Do not depend on a previously visited page always retaining its data.
+
+### getCachedData
+
+The normal lookup uses payload data while hydrating and static data otherwise. A custom lookup changes this behavior; returning `undefined` requests a cache miss. Prefer `??` over `||` when valid falsy cached values must be preserved.
+
+Custom reuse is an explicit freshness decision, not a default for every request. It needs a bounded/understood reuse policy and must not suppress new search/filter results or mutation refreshes. Nuxt's granular cache behavior can consult `getCachedData` for manual refresh, refresh hooks, and watchers as well as initial execution.
+
+An illustrative initial-only reuse policy is:
 
 ```js
-function handleEditSubmit(title) {
-    if (isActionsLoading.value)
-        return;
+function getInitialCachedData(key, nuxtApp, { cause }) {
+    if (cause !== "initial")
+        return undefined;
 
-    enableActionsLoading();
-
-    updateProductCategory({
-        categoryId: selectedCategory.value.id,
-        title,
-    })
-        .then(({ data }) => {
-            useToast().success({
-                message: data.message,
-            });
-        })
-        .catch((error) => {
-            errorMessage(error);
-        })
-        .finally(() => {
-            disableActionsLoading();
-        });
+    return nuxtApp.payload.data[key] ?? nuxtApp.static.data[key];
 }
 ```
 
-Do not use an unrelated loading state to block an independent operation.
+Use such a policy only when initial reuse is intended, all same-key callers agree, and clearing/invalidation also accounts for the source of cached data. This example adds no TTL or background refresh. Existing about/contact pages use an unconditional payload/static lookup; those implementations are not the standard for reactive data.
 
----
+**`getCachedData` alone is not client-side SWR.** Returning a cached value skips fetching; stale-while-revalidate requires both reuse and intentional background revalidation.
 
-# Multiple Loading States
+### useNuxtData
 
-A page may contain several independent request flows.
+`useNuxtData(key)` gives a ref to known keyed data. If the source was never fetched or has been cleared, it may be `undefined`; provide an explicit fetch path or missing-data state. Buyer’s address edit flow currently attempts to reuse `customer-addresses` before fetching addresses; inspect its lifecycle limitations before copying it.
 
-Examples include:
+It can support optimistic updates, but reconcile success and roll back failure. Prefer replacing shallow values over nested mutation.
 
-```text
-Initial page request
-Edit action
-Delete action
-Form submit
-Pagination
-Retry
-Secondary section refresh
-```
+### Refresh and clear
 
-Do not force unrelated operations to share one loading state.
+| API | Intended use |
+| --- | --- |
+| Instance `refresh()` / `execute()` | Rerun that source; returns a Promise. Custom cached-data policies can still supply a value. |
+| `refreshNuxtData(key)` or an array of keys | Refresh matching registered AsyncData instances. Await/return its Promise when completion matters. |
+| Instance `clear()` | Reset data to its default, clear error/pending state, return status to idle, and cancel the pending execution. Does not itself fetch. |
+| `clearNuxtData(key)` / key array / predicate | Invalidate matching Nuxt data state without immediately fetching. Omitted keys clear all data, so prefer the owned subset. |
 
-The primary page request may keep the default names:
+`refreshNuxtData` is not a service registry for fetching arbitrary missing/unmounted datasets. Consumers must own a fetch when no active source exists; deactivated KeepAlive consumers may still refresh until unmounted. Do not globally refresh unrelated sources after a local mutation.
 
-```js
-const {
-    isLoading,
-    enableLoading,
-    disableLoading,
-} = useLoading();
-```
+After a successful mutation, intentionally update the owning value, refresh affected sources, or clear stale state for the next owner. Select according to what remains mounted and whether immediate freshness is required. Reconcile private state when authentication changes; store reset alone does not clear unrelated AsyncData. A custom external/static cache can repopulate cleared state, so review that policy too.
 
-Independent flows should use descriptive aliases:
+## Public SWR isolation
 
-```js
-const {
-    isLoading: isActionsLoading,
-    enableLoading: enableActionsLoading,
-    disableLoading: disableActionsLoading,
-} = useLoading();
-```
+Public SWR output must be user-independent: HTML, AsyncData payloads, serialized Pinia state, metadata, and structured data are all part of the response. Do not include current-user profiles, personalized favorites, carts, private prices, orders, or other user-specific state in shared output. A client-only component does not prevent universal infrastructure from serializing private state.
 
-Other examples:
+`$shopApi` attaches a token when available in its execution context. Inspect the full route/plugin/store/service flow and the backend response contract before concluding public data is anonymous. Authenticated SSR is valid for an uncached private response; it is not permission to share that response publicly.
 
-```text
-isDeleteLoading
-isSubmitLoading
-isPaginationLoading
-isModalLoading
-```
+Nitro v2 cached handlers drop incoming headers unless configured through `varies`; the inspected default handler therefore does not automatically forward cookies into a cached render. This is a framework mechanism, not proof that every deployment, proxy, middleware, or future cache configuration is safe. The current storefront matcher defect also prevents inferring an active cache leak merely from the auth plugin. Record conditional concerns as validation gaps until demonstrated.
 
-Create separate loading states according to lifecycle responsibility, not simply according to the number of API calls.
+When a public page needs personalized state, load it through an isolated user-specific flow that cannot populate shared output. Validate cold and warm cache requests in anonymous → user A → user B order and the reverse, inspecting payloads as well as visible UI. Deployment cache changes require production-like validation.
 
----
+### Nitro SWR versus client state
 
-# Initial Page Loading vs Action Loading
+Refreshing/clearing AsyncData does not purge Nitro route output. Nitro revalidation does not automatically update data already held by a mounted client. Identify the cache that owns stale data after a mutation; immediate public consistency requires an explicit server invalidation design.
 
-The main initial fetch normally owns the primary page loading state.
+Route-level SWR remains the intended server caching approach for public rendered pages. Its configuration belongs in `routeRules`; it does not require creating one server API per page. A separate cached server handler/function is an optional architecture for sharing expensive backend results across routes, not a prerequisite for route caching. Do not add a proxy/cache layer without a demonstrated need.
 
-For example:
+## Backend contracts and validation
 
-```text
-fetchCategories()
-→ isLoading
-```
+Establish endpoint paths, identifier formats, authentication requirements, query/body fields, response envelopes, pagination metadata, and personalization from reliable backend/task information or verified usage. Do not hide uncertainty behind guesses such as `items ?? results ?? data ?? list`. Existing usage shows what this frontend expects, not proof the backend fulfills it.
 
-Independent user-triggered mutations may own another state:
+For changed flows, validate request lifecycle, keys, reactive navigation, loading/error/empty states, Promise composition, pagination boundaries, stale responses, mutation invalidation, and applicable SSR/hydration/cache behavior. Inspect server output on public routes and compare initial hydration with client navigation. Development-mode success is not SWR validation.
 
-```text
-Create/Edit/Delete Category
-→ isActionsLoading
-```
+Large legacy request refactors remain dedicated tasks. See [Alignment Follow-ups](../architecture/alignment-follow-ups.md) for current examples and unresolved backend/runtime questions.
 
-This prevents a normal action from unnecessarily returning the entire page to its initial loading UI.
+## Official references
 
----
+- [Nuxt AsyncData](https://nuxt.com/docs/4.x/api/composables/use-async-data): handler lifecycle, shared options, shallow data, and cache lookup.
+- [useNuxtData](https://nuxt.com/docs/4.x/api/composables/use-nuxt-data), [refreshNuxtData](https://nuxt.com/docs/4.x/api/utils/refresh-nuxt-data), and [clearNuxtData](https://nuxt.com/docs/4.x/api/utils/clear-nuxt-data).
+- [Nitro v2 caching](https://v2.nitro.build/guide/cache): rendered-response cache, headers, variation, and invalidation.
 
-# Success Handling
-
-Handle normal request success in `.then()`.
-
-Example:
-
-```js
-updateProductCategory({
-    categoryId,
-    title,
-})
-    .then(({ data }) => {
-        useToast().success({
-            message: data.message,
-        });
-
-        isEditModalOpen.value = false;
-        fetchCategories();
-    });
-```
-
-Success handling may include:
-
-* updating page/store state;
-* closing UI;
-* success feedback;
-* refetching affected data;
-* navigation;
-* resetting forms;
-* emitting state changes.
-
-Keep success behavior close to the flow that owns the request.
-
----
-
-# Error Handling
-
-Handle normal request errors in `.catch()`.
-
-Use shared project error utilities for generic API failures.
-
-Example:
-
-```js
-.catch((error) => {
-    errorMessage(error);
-})
-```
-
-Business-specific errors may be handled explicitly before falling back to the generic handler:
-
-```js
-.catch((error) => {
-    if (error.status === 400)
-        editCategoryTakenName.value = title;
-    else
-        errorMessage(error);
-})
-```
-
-Do not duplicate generic API error-presentation behavior when a shared handler already exists.
-
-Do not silently swallow errors unless the error represents an intentionally handled state such as cancellation.
-
----
-
-# Request Cancellation
-
-The project provides shared request-controller infrastructure for canceling active requests when the user leaves the current route.
-
-API requests register an `AbortController` through the shared API infrastructure.
-
-The global `abort-request` route middleware cancels registered requests during navigation.
-
-Conceptually:
-
-```text
-Page Request
-    ↓
-API Wrapper
-    ↓
-Create AbortController
-    ↓
-Register Controller
-    ↓
-Request In Progress
-    ↓
-Route Changes
-    ↓
-Global Abort Middleware
-    ↓
-Abort Active Requests
-    ↓
-Clear Controller Registry
-```
-
-This prevents work belonging to the previous route from continuing unnecessarily after navigation.
-
----
-
-## Persistent Requests
-
-A request that intentionally needs to survive route navigation may be explicitly excluded from global cancellation.
-
-Such exceptions must remain:
-
-* deliberate;
-* limited;
-* documented by their behavior.
-
-Do not add persistence exceptions merely to work around an incorrect request lifecycle.
-
----
-
-## Cancellation and Cached Requests
-
-Cached GET requests may contain their current in-flight Promise.
-
-If such a request is aborted during navigation, the rejected cached Promise must be removed so it cannot be reused later as a valid result.
-
-The route cancellation flow is responsible for cleaning aborted cached requests it owns.
-
-Other request failures still require correct cache-failure cleanup.
-
----
-
-## Same-Route Request Supersession
-
-Global route cancellation does **not** mean that newer requests on the same page automatically cancel older requests.
-
-For example:
-
-```text
-Request A
-    ↓
-User changes filter
-    ↓
-Request B
-```
-
-Both requests may still be active if the route has not changed.
-
-Flows particularly susceptible to this include:
-
-* search;
-* filters;
-* analytics period changes;
-* rapidly changing selections;
-* query changes;
-* repeated refresh actions.
-
-A response belonging to Request A must not overwrite state belonging to Request B merely because Request A finishes later.
-
-Use an appropriate flow-specific strategy such as:
-
-* request identity/version guards;
-* explicit cancellation;
-* another established stale-response mechanism.
-
-Do not assume global route cancellation handles same-page races.
-
----
-
-# Stale Requests
-
-When a newer request supersedes an older request, prevent the older response from replacing current state.
-
-This is particularly important for:
-
-* filters;
-* search;
-* rapidly changing periods;
-* route-dependent data;
-* pagination refreshes;
-* selections.
-
-Use the simplest mechanism appropriate to the flow.
-
-Never allow an older response to silently replace data belonging to a newer user intent.
-
----
-
-# Parallel Requests
-
-When several independent requests are required by one page, decide their failure relationship before implementation.
-
-If all requests are required:
-
-```text
-Request A
-Request B
-Request C
-
-→ one logical operation
-```
-
-a coordinated all-or-nothing strategy may be appropriate.
-
-If partial success is allowed:
-
-```text
-Request A ✅
-Request B ❌
-Request C ✅
-```
-
-the page should retain valid successful data and represent the failed portion appropriately.
-
-Before implementing parallel requests, decide:
-
-* whether one failure should fail the entire flow;
-* whether partial data is valid;
-* which loading state owns the group;
-* how retry behaves;
-* whether failed sections should be cleared;
-* how previous stale data is prevented.
-
----
-
-# Failed Refreshes and Stale UI Data
-
-When displayed data is refreshed using a new context, stale values must not accidentally remain visible as though they belonged to the new context.
-
-Example:
-
-```text
-7-day analytics loaded
-        ↓
-User selects 30 days
-        ↓
-30-day request fails
-        ↓
-7-day values must not appear as 30-day values
-```
-
-Choose an explicit strategy:
-
-* clear relevant data before requesting;
-* clear the failed section when the request fails;
-* preserve old data only when the UI explicitly identifies it as stale.
-
-Do not preserve stale data accidentally.
-
----
-
-# Empty State
-
-A successful request returning no records is different from an error.
-
-Keep these states conceptually separate:
-
-```text
-Loading
-Success with data
-Success with empty data
-Request error
-```
-
-Represent each state according to design and product requirements.
-
----
-
-# Response Handling
-
-Normal service functions return the API Promise instead of converting responses into page-specific state.
-
-Example:
-
-```js
-export function getFaq(query) {
-    return useShopApi().get("support/faq", {
-        data: query,
-    });
-}
-```
-
-The consumer owns extracting the data required by its flow:
-
-```js
-getFaq({
-    perpage: 30,
-})
-    .then(({
-        data: {
-            data: {
-                data: faqResponse,
-            },
-        },
-    }) => {
-        faqList.value = faqResponse;
-    });
-```
-
-Avoid page-specific response transformation inside reusable service functions unless the transformation itself is an intentional, stable part of the service contract.
-
----
-
-# Stores and API Calls
-
-Stores may coordinate API requests when the resulting state is genuinely shared across:
-
-* multiple pages;
-* layouts;
-* unrelated component branches;
-* application-wide behavior.
-
-However:
-
-```text
-Store
-≠
-Generic API Container
-```
-
-Endpoint definitions still belong in service modules.
-
-A store action may call a service function when shared-state orchestration requires it.
-
-Do not place raw endpoint URLs directly inside normal store actions.
-
----
-
-# Components and API Calls
-
-Components should not directly call service functions for normal page-level business flows.
-
-Prefer:
-
-```text
-Component
-   ↓ emit
-Page
-   ↓
-Service Request
-   ↓
-Updated State
-   ↓ props
-Component
-```
-
-Follow the documented exceptions in Page Architecture.
-
-Do not turn components into isolated mini-pages simply because placing an API request there appears locally convenient.
-
----
-
-# Infrastructure vs Service vs UI Responsibility
-
-Keep the layers explicit.
-
-```text
-Axios Plugin
-    ↓
-base URLs
-default headers
-global interceptors
-401 behavior
-
-API Wrapper
-    ↓
-API-instance selection
-auth headers
-request mapping
-cache infrastructure
-request-controller infrastructure
-
-Service Function
-    ↓
-business operation
-endpoint
-method
-payload
-request-specific headers/options
-cache policy
-return Promise
-
-Page / Store
-    ↓
-loading
-success behavior
-business error handling
-retry
-UI state
-flow orchestration
-
-Component
-    ↓
-render state
-user interaction
-emit actions
-```
-
-Do not move responsibilities across these boundaries merely for local convenience.
-
----
-
-# Validation of API Changes
-
-When adding or materially changing an API flow, verify as much of the following as is available:
-
-* correct service ownership;
-* correct API wrapper/client;
-* correct endpoint;
-* correct HTTP method;
-* correct request payload/query;
-* correct request headers;
-* real response contract;
-* authentication behavior where relevant;
-* cache behavior where relevant;
-* loading behavior;
-* success behavior;
-* empty state;
-* error behavior;
-* cancellation behavior where relevant;
-* same-route race/stale-response handling where relevant;
-* retry behavior;
-* affected UI flow;
-* relevant regression risks.
-
-Never claim API/runtime validation was performed when authenticated backend access or real payloads were unavailable.
-
-Record unavailable validation explicitly.
-
----
-
-# Legacy Code
-
-Existing code may not follow every rule in this document.
-
-Examples may include:
-
-* older function signatures;
-* missing request/response types;
-* inconsistent Promise handling;
-* manually managed loading state;
-* older service organization;
-* legacy cache behavior;
-* legacy request handling;
-* older import conventions.
-
-Existing legacy code is not automatically precedent for new work.
-
-For new features and materially changed API flows, follow the current documented standard.
-
-Do not perform broad unrelated refactors solely to make surrounding legacy code conform.
-
-Legacy modernization should be handled intentionally through dedicated refactoring or migration work.
-
----
-
-# Summary
-
-The standard API flow is:
-
-```text
-Page / Store Action
-        ↓
-Plain Domain Service Function
-        ↓
-useShopApi / useCoreApi / useFinanceApi / useAuthApi
-        ↓
-Configured Axios Client
-        ↓
-Backend
-```
-
-Service modules:
-
-```text
-Plain JavaScript / TypeScript modules
-≠
-Composables
-```
-
-Ownership:
-
-```text
-Shared endpoint
-→ Root Service
-
-Product-specific endpoint
-→ Product Layer Service
-```
-
-Request shape:
-
-```text
-GET / DELETE
-data → query parameters
-
-POST / PUT
-data → request body
-```
-
-Standard UI request lifecycle:
-
-```text
-Loading Guard
-      ↓
-enableLoading()
-      ↓
-Service Request
-      ↓
-.then(success)
-      ↓
-.catch(error)
-      ↓
-.finally(cleanup)
-      ↓
-disableLoading()
-```
-
-Caching:
-
-```text
-Explicitly opt-in
-      ↓
-Service owns cache policy
-      ↓
-Cache identity must be safe
-      ↓
-TTL + invalidation considered
-      ↓
-Failed/canceled results must not remain reusable
-```
-
-Cancellation:
-
-```text
-Route change
-      ↓
-Global middleware
-      ↓
-Abort registered requests
-
-Same-route replacement
-      ↓
-Requires separate stale-response protection
-```
-
-Core principles:
-
-1. Keep endpoint definitions inside plain service modules.
-2. Service modules are not composables.
-3. Use the project's shared API wrappers instead of ad-hoc Axios clients.
-4. Keep API infrastructure concerns outside service functions.
-5. Keep page-level fetching and orchestration in pages.
-6. Use Promise chaining for normal project request flows.
-7. Use `useLoading()` for ordinary loading lifecycle.
-8. Keep independent loading responsibilities independent.
-9. Always clean loading state in `.finally()`.
-10. Use shared generic error handling where appropriate.
-11. Do not guess backend contracts.
-12. Keep request/response contracts explicit.
-13. Treat caching as an explicit service-level decision.
-14. Never allow authenticated cached data to leak across identities.
-15. Prevent failed or canceled cached requests from becoming reusable results.
-16. Understand the difference between route cancellation and same-route stale-response protection.
-17. Prevent stale UI data after failed refreshes.
-18. Keep shared and product-specific services in the correct ownership boundary.
-19. Treat existing legacy patterns as migration candidates, not automatic standards.
+These were consulted through official Nuxt knowledge during alignment. Match APIs to the installed version; newer online documentation is not permission to use an unsupported option.
